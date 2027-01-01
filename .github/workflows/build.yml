@@ -1,47 +1,63 @@
-
 name: Build Talabati APK
 
 on:
-  push:
   workflow_dispatch:
+  push:
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Download project
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Java
+      - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Flutter
+      - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
 
-      - name: Extract project
-        run: unzip project.zip -d src
+      - name: Extract Flutter project
+        run: |
+          test -f project.zip
+          unzip -q project.zip -d src
+          test -f src/talabati_app/pubspec.yaml
 
-      - name: Prepare Android project
+      - name: Generate Android platform files
         working-directory: src/talabati_app
-        run: flutter create --platforms=android --org com.talabati.app .
+        run: flutter create --platforms=android --org com.talabati.demo --project-name talabati .
 
-      - name: Install dependencies
+      - name: Install packages
         working-directory: src/talabati_app
-        run: flutter pub get
+        run: |
+          flutter clean
+          flutter pub get
 
-      - name: Build APK
+      - name: Build release APK
         working-directory: src/talabati_app
-        run: flutter build apk --debug
+        run: flutter build apk --release
 
-      - name: Upload APK
+      - name: Verify APK
+        run: |
+          APK="src/talabati_app/build/app/outputs/flutter-apk/app-release.apk"
+          test -s "$APK"
+          unzip -t "$APK"
+          ls -lh "$APK"
+          cp "$APK" talabati-release.apk
+
+      - name: Upload installable APK file
         uses: actions/upload-artifact@v4
         with:
-          name: talabati-apk
-          path: src/talabati_app/build/app/outputs/flutter-apk/app-debug.apk
+          name: talabati-release-apk
+          path: talabati-release.apk
+          if-no-files-found: error
+          compression-level: 0
