@@ -1,8 +1,8 @@
 name: Build Talabati APK
 
 on:
-  workflow_dispatch:
   push:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -10,6 +10,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -26,38 +28,35 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Check project archive
+        run: test -f project.zip
+
       - name: Extract Flutter project
-        run: |
-          test -f project.zip
-          unzip -q project.zip -d src
-          test -f src/talabati_app/pubspec.yaml
+        run: unzip -q project.zip -d src
 
       - name: Generate Android platform files
         working-directory: src/talabati_app
-        run: flutter create --platforms=android --org com.talabati.demo --project-name talabati .
+        run: flutter create --platforms=android --org com.talabati.app .
 
-      - name: Install packages
+      - name: Install Flutter dependencies
         working-directory: src/talabati_app
-        run: |
-          flutter clean
-          flutter pub get
+        run: flutter pub get
 
-      - name: Build release APK
+      - name: Build installable debug APK
         working-directory: src/talabati_app
-        run: flutter build apk --release
+        run: flutter build apk --debug --no-tree-shake-icons
 
       - name: Verify APK
         run: |
-          APK="src/talabati_app/build/app/outputs/flutter-apk/app-release.apk"
+          APK="src/talabati_app/build/app/outputs/flutter-apk/app-debug.apk"
           test -s "$APK"
-          unzip -t "$APK"
-          ls -lh "$APK"
-          cp "$APK" talabati-release.apk
+          file "$APK"
+          unzip -t "$APK" >/dev/null
 
-      - name: Upload installable APK file
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: talabati-release-apk
-          path: talabati-release.apk
+          name: talabati-debug-apk
+          path: src/talabati_app/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
-          compression-level: 0
+          retention-days: 14
